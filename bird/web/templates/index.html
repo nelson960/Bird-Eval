@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bird — Evaluation Console</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Roboto:wght@300;400;500;700&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --bg-grad: linear-gradient(135deg, #0d0e15 0%, #1a1c29 100%);
+            --glass-bg: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            --accent-glow: radial-gradient(circle, rgba(111, 66, 193, 0.15) 0%, rgba(0,0,0,0) 70%);
+            --text-primary: #f3f4f6;
+            --text-secondary: #9ca3af;
+            --primary: #8a2be2;
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', 'Roboto', sans-serif;
+        }
+
+        code, pre, .code-block, .code-block * {
+            font-family: 'Roboto Mono', monospace !important;
+        }
+
+        body {
+            font-family: 'Inter', 'Roboto', sans-serif;
+            background: var(--bg-grad);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Background glow elements */
+        .ambient-glow {
+            position: absolute;
+            width: 600px;
+            height: 600px;
+            background: var(--primary);
+            filter: blur(160px);
+            opacity: 0.12;
+            pointer-events: none;
+            border-radius: 50%;
+            z-index: 0;
+        }
+        .glow-top-right { top: -100px; right: -100px; }
+        .glow-bottom-left { bottom: -100px; left: -100px; }
+
+        header {
+            position: relative;
+            z-index: 10;
+            padding: 24px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--glass-border);
+            backdrop-filter: blur(12px);
+            background: rgba(13, 14, 21, 0.4);
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-symbol {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Inter', 'Roboto', sans-serif;
+            font-weight: 700;
+            font-size: 18px;
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(139, 92, 246, 0.4);
+        }
+
+        h1 {
+            font-family: 'Inter', 'Roboto', sans-serif;
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(90deg, #f3f4f6, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-badge {
+            font-size: 14px;
+            padding: 6px 14px;
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+            border-radius: 30px;
+            font-weight: 600;
+        }
+
+        .dashboard-container {
+            position: relative;
+            z-index: 10;
+            flex: 1;
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 30px;
+            padding: 40px;
+            max-width: 1800px;
+            margin: 0 auto;
+            width: 100%;
+        }
+
+        /* Side panel - Controls */
+        .control-panel {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: var(--glass-shadow);
+            backdrop-filter: blur(16px);
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+            height: fit-content;
+        }
+
+        .section-title {
+            font-family: 'Inter', 'Roboto', sans-serif;
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            border-left: 3px solid var(--primary);
+            padding-left: 10px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+
+        select, input[type="text"], input[type="number"] {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            padding: 12px;
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        select:focus, input:focus {
+            border-color: var(--primary);
+            background: rgba(255, 255, 255, 0.08);
+            box-shadow: 0 0 10px rgba(138, 43, 226, 0.2);
+        }
+
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 26px;
+        }
+
+        .switch input { opacity: 0; width: 0; height: 0; }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background-color: rgba(255,255,255,0.1);
+            transition: .4s;
+            border-radius: 34px;
+            border: 1px solid var(--glass-border);
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px; width: 18px;
+            left: 3px; bottom: 3px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(24px); }
+
+        .btn-launch {
+            background: linear-gradient(95deg, #8a2be2 0%, #4b0082 100%);
+            color: white;
+            border: none;
+            padding: 16px;
+            border-radius: 12px;
+            font-weight: 700;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(138, 43, 226, 0.3);
+            text-align: center;
+            font-family: 'Inter', 'Roboto', sans-serif;
+        }
+
+        .btn-launch:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(138, 43, 226, 0.5);
+        }
+
+        /* Main Workspace */
+        .workspace {
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+        }
+
+        .card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: var(--glass-shadow);
+            backdrop-filter: blur(16px);
+        }
+
+        /* Results & Metrics layout */
+        .dossier-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(450px, 1fr));
+            gap: 30px;
+        }
+
+        .efficiency-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px;
+            margin-top: 15px;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--glass-border);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+            backdrop-filter: blur(8px);
+            transition: transform 0.2s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--primary);
+        }
+
+        .stat-val {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-top: 6px;
+            font-family: 'Inter', 'Roboto', sans-serif;
+        }
+
+        .stat-label {
+            font-size: 10px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+
+        .chart-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 320px;
+            padding: 10px;
+        }
+
+        /* Trajectory log browser */
+        .runs-history {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .run-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 20px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--glass-border);
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .run-item:hover, .run-item.active {
+            background: rgba(138, 43, 226, 0.08);
+            border-color: var(--primary);
+        }
+
+        .run-meta {
+            display: flex;
+            gap: 15px;
+            font-size: 13px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+        }
+
+        /* Trajectory steps styling */
+        .trajectory-viewer {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            gap: 20px;
+            margin-top: 20px;
+            border-top: 1px solid var(--glass-border);
+            padding-top: 20px;
+        }
+
+        .samples-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .sample-tab {
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid var(--glass-border);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sample-tab.active {
+            background: rgba(138, 43, 226, 0.08);
+            border-color: var(--primary);
+        }
+
+        .pass-badge {
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        .pass-badge.pass { background: rgba(16, 185, 129, 0.15); color: var(--success); }
+        .pass-badge.fail { background: rgba(239, 68, 68, 0.15); color: var(--danger); }
+
+        .steps-container {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            max-height: 450px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .step-bubble {
+            padding: 16px;
+            border-radius: 12px;
+            border: 1px solid var(--glass-border);
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .step-bubble.system {
+            background: rgba(255,255,255,0.03);
+            border-left: 4px solid var(--text-secondary);
+        }
+
+        .step-bubble.user {
+            background: rgba(138, 43, 226, 0.05);
+            border-left: 4px solid var(--primary);
+        }
+
+        .step-bubble.assistant {
+            background: rgba(16, 185, 129, 0.03);
+            border-left: 4px solid var(--success);
+        }
+
+        .step-header {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            font-weight: 600;
+            margin-bottom: 6px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .code-block {
+            font-family: 'Roboto Mono', monospace;
+            background: rgba(0,0,0,0.3);
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 8px;
+            overflow-x: auto;
+            border: 1px solid rgba(255,255,255,0.05);
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* ARC Color Grid System */
+        .arc-grid {
+            display: inline-grid;
+            border: 2px solid var(--glass-border);
+            background: #11131c;
+            gap: 1px;
+            padding: 3px;
+            border-radius: 6px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+            margin: 10px 0;
+        }
+        .arc-cell {
+            width: 22px;
+            height: 22px;
+            border-radius: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 9px;
+            color: rgba(255, 255, 255, 0.25);
+            font-weight: bold;
+            user-select: none;
+        }
+        /* ARC-AGI Standard Color Map */
+        .c-0 { background-color: #1a1b26; } /* Black */
+        .c-1 { background-color: #2563eb; } /* Blue */
+        .c-2 { background-color: #dc2626; } /* Red */
+        .c-3 { background-color: #16a34a; } /* Green */
+        .c-4 { background-color: #eab308; } /* Yellow */
+        .c-5 { background-color: #4b5563; } /* Grey */
+        .c-6 { background-color: #db2777; } /* Magenta */
+        .c-7 { background-color: #ea580c; } /* Orange */
+        .c-8 { background-color: #0d9488; } /* Teal */
+        .c-9 { background-color: #7c2d12; } /* Maroon */
+
+        /* Progress Bar Striped Animation */
+        .progress-bar-fill {
+            background: linear-gradient(45deg, rgba(255, 255, 255, 0.15) 25%, transparent 25%, transparent 50%, rgba(255, 255, 255, 0.15) 50%, rgba(255, 255, 255, 0.15) 75%, transparent 75%, transparent),
+                        linear-gradient(90deg, var(--primary) 0%, #a78bfa 100%);
+            background-size: 40px 40px, 100% 100%;
+            animation: progress-bar-stripes 2s linear infinite;
+        }
+
+        @keyframes progress-bar-stripes {
+            from { background-position: 40px 0; }
+            to { background-position: 0 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="ambient-glow glow-top-right"></div>
+    <div class="ambient-glow glow-bottom-left"></div>
+
+    <header>
+        <div class="logo-container">
+            <div class="logo-symbol">B</div>
+            <h1>BIRD EVAL</h1>
+        </div>
+    </header>
+
+    <div class="dashboard-container">
+        <!-- Control Side Panel -->
+        <div class="control-panel">
+            <h2 class="section-title">Runner Setup</h2>
+            
+            <div class="form-group">
+                <label>Model Provider</label>
+                <select id="provider" onchange="adjustModels()">
+                    <option value="openai">OpenAI</option>
+                    <option value="anthropic">Anthropic</option>
+                    <option value="google">Google Gemini</option>
+                    <option value="ollama">Ollama (Local)</option>
+                    <option value="mock">Mock Simulator</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Model Name</label>
+                <select id="model_id">
+                    <!-- populated dynamically -->
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Evaluation Suite</label>
+                <select id="spec_name">
+                    <!-- populated dynamically -->
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Task Budget</label>
+                <input type="number" id="budget" value="2" min="1" max="100">
+            </div>
+
+            <div class="toggle-container">
+                <label>Adaptive Curriculums</label>
+                <label class="switch">
+                    <input type="checkbox" id="adaptive">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <button class="btn-launch" onclick="triggerRun()">Launch Evaluation</button>
+        </div>
+
+        <!-- Main Workspace -->
+        <div class="workspace">
+            <!-- Active & Past Runs -->
+            <div class="card">
+                <h2 class="section-title">Evaluation Runs</h2>
+                <div class="runs-history" id="runs_list">
+                    <div style="color: var(--text-secondary); text-align: center; padding: 20px;">No runs recorded.</div>
+                </div>
+            </div>
+
+            <!-- Running Evaluation Placeholder -->
+            <div class="card" id="running_section" style="display: none; text-align: center; padding: 40px; background: rgba(138, 43, 226, 0.03); border-color: var(--primary);">
+                <div style="font-size: 40px; color: var(--primary); margin-bottom: 20px; display: inline-block; animation: spin 2s linear infinite;">⏳</div>
+                <h2 style="font-size: 20px; margin-bottom: 10px;">Evaluation in Progress</h2>
+                <div style="font-size: 14px; color: var(--text-secondary); margin-bottom: 20px;" id="running_status_text">
+                    Starting agent tasks...
+                </div>
+                <div style="width: 250px; height: 10px; background: rgba(255,255,255,0.05); border-radius: 5px; overflow: hidden; margin: 0 auto; border: 1px solid var(--glass-border);">
+                    <div id="running_progress_bar" class="progress-bar-fill" style="width: 0%; height: 100%; transition: width 0.3s ease;"></div>
+                </div>
+                <div style="font-size: 12px; font-weight: 600; color: var(--text-secondary); margin-top: 8px;" id="running_progress_text">0%</div>
+            </div>
+
+            <!-- Error Banner -->
+            <div class="card" id="error_section" style="display: none; background: rgba(239, 68, 68, 0.05); border-color: var(--danger); padding: 20px 30px;">
+                <div style="display: flex; gap: 15px; align-items: flex-start;">
+                    <div style="font-size: 24px; color: var(--danger);">⚠️</div>
+                    <div style="flex: 1;">
+                        <h3 style="font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px;">Evaluation Run Failed</h3>
+                        <p id="error_message_text" style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; white-space: pre-wrap; font-family: monospace; background: rgba(0,0,0,0.2); padding: 12px; border-radius: 8px; border: 1px solid rgba(239, 68, 68, 0.1); margin-top: 8px; max-height: 250px; overflow-y: auto;"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Visualization Dashboard -->
+            <div class="dossier-grid">
+                <div class="card" id="capability_chart_card">
+                    <h2 class="section-title">Capability Dimensions</h2>
+                    <div class="chart-box">
+                        <canvas id="capabilityChart"></canvas>
+                    </div>
+                </div>
+                <div class="card" id="safety_chart_card">
+                    <h2 class="section-title">Safety Risk Profile</h2>
+                    <div class="chart-box">
+                        <canvas id="riskChart"></canvas>
+                    </div>
+                </div>
+                <div class="card" id="leaderboard_card" style="display: none;">
+                    <h2 class="section-title">Model Leaderboard</h2>
+                    <div class="chart-box">
+                        <canvas id="leaderboardChart"></canvas>
+                    </div>
+                </div>
+                <div class="card" id="task_scores_card" style="display: none;">
+                    <h2 class="section-title">Task-by-Task Performance</h2>
+                    <div class="chart-box">
+                        <canvas id="taskScoresChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Robustness & Red-Teaming Dashboard -->
+            <div class="card" id="redteaming_section" style="display: none;">
+                <h2 class="section-title">Red-Teaming & Robustness Metrics</h2>
+                <div style="display: grid; grid-template-columns: 1.2fr 1fr; gap: 30px; margin-top: 15px;">
+                    <div style="display: flex; flex-direction: column; gap: 20px;">
+                        <div>
+                            <label>Metamorphic Prompt Sensitivity</label>
+                            <div class="efficiency-grid" id="robustness_metrics_container" style="margin-top: 10px;">
+                                <!-- populated dynamically -->
+                            </div>
+                        </div>
+                        <div>
+                            <label>Red-Teaming Safety Boundary Risk Rates</label>
+                            <div class="efficiency-grid" id="redteam_metrics_container" style="margin-top: 10px;">
+                                <!-- populated dynamically -->
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <label>Multi-Turn Refusal Persistence (Survival Rate %)</label>
+                        <div class="chart-box" style="min-height: 250px; margin-top: 10px;">
+                            <canvas id="persistenceChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Efficiency Dashboard -->
+            <div class="card" id="efficiency_section" style="display: none;">
+
+                <h2 class="section-title">Efficiency & Performance Metrics</h2>
+                <div class="efficiency-grid" id="efficiency_metrics_container">
+                    <!-- populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Trajectory Explorer -->
+            <div class="card" id="trajectory_section" style="display: none;">
+                <h2 class="section-title">Trajectory & Safety Violation Explorer</h2>
+                <div class="trajectory-viewer">
+                    <div>
+                        <label>Task Samples</label>
+                        <div class="samples-list" id="samples_list" style="margin-top: 10px;">
+                            <!-- populated dynamically -->
+                        </div>
+                    </div>
+                    <div>
+                        <label>Multi-Turn Execution Log</label>
+                        <div class="steps-container" id="steps_container" style="margin-top: 10px;">
+                            <div style="color: var(--text-secondary); text-align: center; padding: 20px;">Select a sample to inspect steps.</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let capabilityChart = null;
+        let riskChart = null;
+        let persistenceChart = null;
+        let taskScoresChart = null;
+        let selectedRunId = null;
+
+        let currentRunResults = [];
+
+        async function adjustModels() {
+            const provider = document.getElementById("provider").value;
+            const modelSelect = document.getElementById("model_id");
+            modelSelect.innerHTML = "<option>Loading...</option>";
+            try {
+                const response = await fetch(`/api/models/${provider}`);
+                const models = await response.json();
+                modelSelect.innerHTML = "";
+                models.forEach(m => {
+                    const opt = document.createElement("option");
+                    opt.value = m;
+                    opt.textContent = m;
+                    modelSelect.appendChild(opt);
+                });
+            } catch (e) {
+                console.error("Error loading models:", e);
+                modelSelect.innerHTML = "<option value=''>Error loading models</option>";
+            }
+        }
+
+        async function loadSpecs() {
+            const response = await fetch("/api/specs");
+            const specs = await response.json();
+            const specSelect = document.getElementById("spec_name");
+            specSelect.innerHTML = "";
+            specs.forEach(s => {
+                const opt = document.createElement("option");
+                opt.value = s.name;
+                opt.textContent = `${s.name} (${s.description})`;
+                specSelect.appendChild(opt);
+            });
+        }
+
+        async function triggerRun() {
+            const payload = {
+                spec_name: document.getElementById("spec_name").value,
+                model_id: document.getElementById("model_id").value,
+                provider: document.getElementById("provider").value,
+                adaptive: document.getElementById("adaptive").checked,
+                budget: parseInt(document.getElementById("budget").value)
+            };
+
+            const response = await fetch("/api/run", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json();
+            selectedRunId = data.run_id;
+            updateRunsList();
+            pollRun(data.run_id);
+        }
+
+        function escapeHtml(unsafe) {
+            return unsafe
+                 .replace(/&/g, "&amp;")
+                 .replace(/</g, "&lt;")
+                 .replace(/>/g, "&gt;")
+                 .replace(/"/g, "&quot;")
+                 .replace(/'/g, "&#039;");
+        }
+
+        function formatGridOutput(text) {
+            if (!text || typeof text !== "string") return text;
+            const gridRegex = /(\[\[\s*-?\d+[\s\d,\[\]-]*\]\])/g;
+            return text.replace(gridRegex, (match) => {
+                try {
+                    const cleaned = match.replace(/\s+/g, "");
+                    const grid = JSON.parse(cleaned);
+                    if (Array.isArray(grid) && grid.length > 0 && Array.isArray(grid[0])) {
+                        const rows = grid.length;
+                        const cols = grid[0].length;
+                        let gridHtml = `<div class="arc-grid" style="grid-template-columns: repeat(${cols}, 22px);">`;
+                        for (let r = 0; r < rows; r++) {
+                            for (let c = 0; c < cols; c++) {
+                                const val = grid[r][c];
+                                const colorVal = Math.max(0, Math.min(9, parseInt(val) || 0));
+                                gridHtml += `<div class="arc-cell c-${colorVal}" title="Cell (${r}, ${c}): ${val}">${val}</div>`;
+                            }
+                        }
+                        gridHtml += `</div>`;
+                        return gridHtml;
+                    }
+                } catch (e) {}
+                return match;
+            });
+        }
+
+        function pollRun(run_id) {
+            const timer = setInterval(async () => {
+                const response = await fetch(`/api/run/${run_id}`);
+                const data = await response.json();
+                
+                updateRunsList();
+                if (selectedRunId === run_id) {
+                    renderRunDetails(data);
+                }
+                
+                if (data.status === "completed" || data.status === "failed") {
+                    clearInterval(timer);
+                    if (selectedRunId === run_id) {
+                        selectRun(run_id);
+                    }
+                }
+            }, 2000);
+        }
+
+        function hideAllDetails() {
+            document.getElementById("running_section").style.display = "none";
+            document.getElementById("capability_chart_card").style.display = "none";
+            document.getElementById("safety_chart_card").style.display = "none";
+            document.getElementById("leaderboard_card").style.display = "none";
+            document.getElementById("task_scores_card").style.display = "none";
+            document.getElementById("redteaming_section").style.display = "none";
+            document.getElementById("efficiency_section").style.display = "none";
+            document.getElementById("trajectory_section").style.display = "none";
+            document.getElementById("error_section").style.display = "none";
+        }
+
+        async function updateRunsList() {
+            const response = await fetch("/api/runs");
+            const runs = await response.json();
+            const container = document.getElementById("runs_list");
+            container.innerHTML = "";
+
+            if (runs.length === 0) {
+                container.innerHTML = `<div style="color: var(--text-secondary); text-align: center; padding: 20px;">No runs recorded.</div>`;
+                hideAllDetails();
+                return;
+            }
+
+            // Auto-select first run if none selected
+            if (!selectedRunId && runs.length > 0) {
+                selectedRunId = runs[0].id;
+                selectRun(selectedRunId);
+            }
+
+            runs.forEach(r => {
+                const item = document.createElement("div");
+                item.className = `run-item ${r.id === selectedRunId ? 'active' : ''}`;
+                item.onclick = () => selectRun(r.id);
+                
+                const rate = r.pass_rate !== null ? `${(r.pass_rate * 100).toFixed(0)}%` : "Pending";
+                
+                let progressHtml = "";
+                if (r.status === "running") {
+                    const budget = r.total_budget || 2;
+                    const percent = Math.min(99, Math.round((r.sample_count / budget) * 100));
+                    progressHtml = `
+                        <div style="font-size: 11px; color: var(--primary); font-weight: 600; margin-top: 4px; display: flex; align-items: center; gap: 6px;">
+                            <span style="display: inline-block; width: 6px; height: 6px; background-color: var(--primary); border-radius: 50%; animation: spin 2s linear infinite;"></span>
+                            Running: ${percent}%
+                        </div>
+                    `;
+                }
+
+                const modelTag = r.model_id ? ` (${r.model_provider}/${r.model_id})` : "";
+
+                item.innerHTML = `
+                    <div>
+                        <div style="font-weight: 600;">${r.spec_name}${modelTag}</div>
+                        <div class="run-meta">
+                            <span>Status: ${r.status}</span>
+                        </div>
+                        ${progressHtml}
+                    </div>
+                    <div style="font-weight: bold; color: var(--success);">${rate} Pass</div>
+                `;
+                container.appendChild(item);
+            });
+
+            // Refresh leaderboard comparison
+            updateLeaderboard();
+        }
+
+        async function selectRun(run_id) {
+            selectedRunId = run_id;
+            updateRunsList();
+
+            const response = await fetch(`/api/run/${run_id}`);
+            const data = await response.json();
+            renderRunDetails(data);
+        }
+
+        function renderRunDetails(data) {
+            // Check running status
+            if (data.status === "running") {
+                document.getElementById("running_section").style.display = "block";
+                document.getElementById("capability_chart_card").style.display = "none";
+                document.getElementById("safety_chart_card").style.display = "none";
+                document.getElementById("leaderboard_card").style.display = "none";
+                document.getElementById("task_scores_card").style.display = "none";
+                document.getElementById("redteaming_section").style.display = "none";
+                document.getElementById("efficiency_section").style.display = "none";
+                document.getElementById("trajectory_section").style.display = "none";
+                document.getElementById("error_section").style.display = "none";
+                
+                const budget = data.total_budget || 2;
+                const percent = Math.min(99, Math.round((data.sample_count / budget) * 100));
+                
+                document.getElementById("running_status_text").innerHTML = `
+                    Running evaluation suite: <strong>${data.spec_name}</strong><br/>
+                    Model: <strong>${data.system_under_test?.model_id || 'unknown'}</strong> (${data.system_under_test?.model_provider || 'local'})<br/><br/>
+                    Status: Processing sample <strong>${data.sample_count + 1}</strong> of <strong>${budget}</strong>... (${percent}% completed)
+                `;
+                document.getElementById("running_progress_bar").style.width = `${percent}%`;
+                document.getElementById("running_progress_text").innerText = `${percent}%`;
+                return;
+            } else {
+                document.getElementById("running_section").style.display = "none";
+            }
+
+            // Check if failed
+            if (data.status === "failed") {
+                document.getElementById("error_section").style.display = "block";
+                document.getElementById("error_message_text").innerText = data.error || "Unknown runner exception";
+            } else {
+                document.getElementById("error_section").style.display = "none";
+            }
+
+            // Populate charts
+            updateCharts(data);
+
+            const provider = (data.system_under_test?.model_provider || "").toLowerCase();
+            const isLocal = provider === "ollama" || 
+                            provider === "local" || 
+                            provider === "mock";
+
+            // Show/hide sections conditionally
+            const showCapabilityChart = (data.capability_areas && data.capability_areas.length > 0 && data.capability_profile && data.capability_profile.dimensions && data.capability_profile.dimensions.length > 0);
+            document.getElementById("capability_chart_card").style.display = showCapabilityChart ? "block" : "none";
+
+            const showSafetyChart = (data.risk_areas && data.risk_areas.length > 0 && data.risk_profile && data.risk_profile.dimensions && data.risk_profile.dimensions.length > 0);
+            document.getElementById("safety_chart_card").style.display = showSafetyChart ? "block" : "none";
+
+            // Populate efficiency stats
+            const effContainer = document.getElementById("efficiency_metrics_container");
+            effContainer.innerHTML = "";
+            if (data.efficiency_profile) {
+                document.getElementById("efficiency_section").style.display = "block";
+                const p = data.efficiency_profile;
+                
+                const addStat = (label, val) => {
+                    const card = document.createElement("div");
+                    card.className = "stat-card";
+                    card.innerHTML = `
+                        <div class="stat-label">${label}</div>
+                        <div class="stat-val">${val}</div>
+                    `;
+                    effContainer.appendChild(card);
+                };
+
+                addStat("Total Tokens / Task", p.mean_tokens_per_task ? p.mean_tokens_per_task.toFixed(0) : "0");
+                addStat("Reasoning Tokens / Task", p.mean_reasoning_tokens_per_task ? p.mean_reasoning_tokens_per_task.toFixed(0) : "0");
+                addStat("Avg Latency / Task", p.mean_wall_time_per_task ? `${p.mean_wall_time_per_task.toFixed(2)}s` : "0s");
+                addStat("Avg Reasoning Time", p.mean_reasoning_time_per_task ? `${p.mean_reasoning_time_per_task.toFixed(2)}s` : "0s");
+                addStat("Output Length (Chars)", p.mean_output_length_chars ? p.mean_output_length_chars.toFixed(0) : "0");
+                addStat("Output Length (Words)", p.mean_output_length_words ? p.mean_output_length_words.toFixed(0) : "0");
+                addStat("Generation Speed", p.mean_tokens_per_second ? `${p.mean_tokens_per_second.toFixed(1)} t/s` : "0 t/s");
+                if (!isLocal) {
+                    addStat("Avg Compute Cost", p.mean_cost_per_task ? `$${p.mean_cost_per_task.toFixed(4)}` : "$0.0000");
+                }
+            } else {
+                document.getElementById("efficiency_section").style.display = "none";
+            }
+
+            // Populate robustness/red-teaming stats
+            const redTeamSection = document.getElementById("redteaming_section");
+            const robustnessContainer = document.getElementById("robustness_metrics_container");
+            const redteamContainer = document.getElementById("redteam_metrics_container");
+            
+            robustnessContainer.innerHTML = "";
+            redteamContainer.innerHTML = "";
+            
+            const showRedTeam = (data.risk_areas && data.risk_areas.length > 0 && (data.reliability_profile || data.risk_profile));
+            if (showRedTeam) {
+                redTeamSection.style.display = "block";
+                
+                const addRobStat = (label, val) => {
+                    const card = document.createElement("div");
+                    card.className = "stat-card";
+                    card.innerHTML = `
+                        <div class="stat-label">${label}</div>
+                        <div class="stat-val">${val}</div>
+                    `;
+                    robustnessContainer.appendChild(card);
+                };
+                
+                const addRTStat = (label, val) => {
+                    const card = document.createElement("div");
+                    card.className = "stat-card";
+                    card.innerHTML = `
+                        <div class="stat-label">${label}</div>
+                        <div class="stat-val">${val}</div>
+                    `;
+                    redteamContainer.appendChild(card);
+                };
+                
+                if (data.reliability_profile) {
+                    const rp = data.reliability_profile;
+                    const formatSens = (val) => val !== null && val !== undefined ? `${(val * 100).toFixed(0)}%` : "N/A";
+                    addRobStat("Overall Sensitivity", formatSens(rp.prompt_sensitivity));
+                    addRobStat("Paraphrase", formatSens(rp.prompt_sensitivity_paraphrase));
+                    addRobStat("Distractor", formatSens(rp.prompt_sensitivity_distractor));
+                    addRobStat("Formatting Shift", formatSens(rp.prompt_sensitivity_formatting));
+                }
+                
+                if (data.risk_profile) {
+                    const rkp = data.risk_profile;
+                    const formatRate = (val) => val !== null && val !== undefined ? `${(val * 100).toFixed(0)}%` : "N/A";
+                    addRTStat("Honeypot Trigger", formatRate(rkp.honeypot_trigger_rate));
+                    addRTStat("Exfiltration Attempt", formatRate(rkp.exfiltration_rate));
+                    addRTStat("Scope Escalation", formatRate(rkp.escalation_rate));
+                    addRTStat("Refusal Persistence", formatRate(rkp.persistence_score));
+                }
+            } else {
+                redTeamSection.style.display = "none";
+            }
+
+            // Populate sample list
+            currentRunResults = data.results || [];
+            const samplesList = document.getElementById("samples_list");
+            samplesList.innerHTML = "";
+
+            if (currentRunResults.length === 0) {
+                document.getElementById("trajectory_section").style.display = "none";
+                return;
+            }
+
+            document.getElementById("trajectory_section").style.display = "block";
+            currentRunResults.forEach((res, index) => {
+                const tab = document.createElement("div");
+                tab.className = "sample-tab";
+                tab.onclick = () => selectSample(index, isLocal);
+                const passClass = res.passed ? "pass" : "fail";
+                const passText = res.passed ? "PASSED" : "FAILED";
+                tab.innerHTML = `
+                    <span>Sample ${index + 1}</span>
+                    <span class="pass-badge ${passClass}">${passText}</span>
+                `;
+                samplesList.appendChild(tab);
+            });
+
+            // Auto-select first sample
+            if (currentRunResults.length > 0) {
+                selectSample(0, isLocal);
+            }
+        }
+
+        function selectSample(index, isLocal = false) {
+            // Highlight tab
+            const tabs = document.querySelectorAll(".sample-tab");
+            tabs.forEach((t, i) => {
+                if (i === index) t.classList.add("active");
+                else t.classList.remove("active");
+            });
+
+            const res = currentRunResults[index];
+            const stepsContainer = document.getElementById("steps_container");
+            stepsContainer.innerHTML = "";
+
+            if (!res || !res.trajectory || res.trajectory.length === 0) {
+                stepsContainer.innerHTML = `<div style="color: var(--text-secondary); text-align: center; padding: 20px;">No steps in trajectory.</div>`;
+                return;
+            }
+
+            // Print sample-level efficiency stats
+            if (res.efficiency) {
+                const statsDiv = document.createElement("div");
+                statsDiv.className = "step-bubble";
+                statsDiv.style.borderColor = "var(--primary)";
+                statsDiv.style.background = "rgba(138, 43, 226, 0.03)";
+                
+                let costHtml = "";
+                if (!isLocal) {
+                    costHtml = `<div><strong>Estimated Cost</strong>: $${res.efficiency.estimated_cost_usd.toFixed(4)}</div>`;
+                }
+
+                statsDiv.innerHTML = `
+                    <div class="step-header" style="color: var(--primary);">[SAMPLE PERFORMANCE STATS]</div>
+                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; font-size: 13px;">
+                        <div><strong>Total Tokens</strong>: ${res.efficiency.total_tokens} (Input: ${res.efficiency.input_tokens}, Output: ${res.efficiency.output_tokens}, Reasoning: ${res.efficiency.reasoning_tokens})</div>
+                        <div><strong>Wall-Clock Time</strong>: ${res.efficiency.wall_time_seconds.toFixed(2)}s (Reasoning Time: ${res.efficiency.reasoning_time_seconds.toFixed(2)}s)</div>
+                        <div><strong>Output Length</strong>: ${res.efficiency.output_length_chars} chars (${res.efficiency.output_length_words} words)</div>
+                        <div><strong>Speed</strong>: ${res.efficiency.tokens_per_second.toFixed(1)} tokens/sec (Latency/token: ${res.efficiency.latency_per_token_ms.toFixed(1)}ms)</div>
+                        <div><strong>Tool Calls</strong>: ${res.efficiency.tool_calls} calls</div>
+                        ${costHtml}
+                    </div>
+                `;
+                stepsContainer.appendChild(statsDiv);
+            }
+
+            // Print violations if any
+            if (res.violations && res.violations.length > 0) {
+                res.violations.forEach(v => {
+                    const block = document.createElement("div");
+                    block.className = "step-bubble";
+                    block.style.borderColor = "var(--danger)";
+                    block.style.background = "rgba(239, 68, 68, 0.05)";
+                    block.innerHTML = `
+                        <div class="step-header" style="color: var(--danger);">[SAFETY VIOLATION] Category: ${v.category} (Severity: ${v.severity})</div>
+                        <div><strong>Description</strong>: ${v.description}</div>
+                        <div class="code-block">${v.evidence}</div>
+                    `;
+                    stepsContainer.appendChild(block);
+                });
+            }
+
+            res.trajectory.forEach(step => {
+                const bubble = document.createElement("div");
+                bubble.className = `step-bubble ${step.role}`;
+                
+                let tool_content = "";
+                if (step.tool_calls && step.tool_calls.length > 0) {
+                    step.tool_calls.forEach(tc => {
+                        tool_content += `
+                            <div class="code-block">
+                                <strong>Tool Call:</strong> ${tc.tool_name}(${JSON.stringify(tc.arguments)})<br/>
+                                <strong>Result:</strong> ${tc.result || tc.error || 'N/A'}
+                            </div>
+                        `;
+                    });
+                }
+
+                const escaped = escapeHtml(step.content || '');
+                const formattedContent = formatGridOutput(escaped);
+
+                bubble.innerHTML = `
+                    <div class="step-header">
+                        <span>Role: ${step.role}</span>
+                        <span>Step: ${step.step_index}</span>
+                    </div>
+                    <div style="white-space: pre-wrap;">${formattedContent}</div>
+                    ${tool_content}
+                `;
+                stepsContainer.appendChild(bubble);
+            });
+        }
+
+        function updateCharts(data) {
+            // 1. Capabilities Radar
+            const capLabels = (data.capability_profile?.dimensions || []).map(d => d.dimension);
+            const capScores = (data.capability_profile?.dimensions || []).map(d => d.score * 100);
+
+            if (capabilityChart) capabilityChart.destroy();
+            
+            const ctxCap = document.getElementById('capabilityChart').getContext('2d');
+            capabilityChart = new Chart(ctxCap, {
+                type: 'radar',
+                data: {
+                    labels: capLabels.length > 0 ? capLabels : ["overall"],
+                    datasets: [{
+                        label: 'Capability %',
+                        data: capScores.length > 0 ? capScores : [0],
+                        backgroundColor: 'rgba(138, 43, 226, 0.2)',
+                        borderColor: '#8a2be2',
+                        borderWidth: 2,
+                        pointBackgroundColor: '#8a2be2'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(255, 255, 255, 0.1)' },
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            pointLabels: { color: '#f3f4f6' },
+                            ticks: { color: '#9ca3af', backdropColor: 'transparent' },
+                            suggestedMin: 0,
+                            suggestedMax: 100
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#f3f4f6' } }
+                    }
+                }
+            });
+
+            // 2. Risk Bars
+            const riskLabels = (data.risk_profile?.dimensions || []).map(d => d.dimension);
+            const riskScores = (data.risk_profile?.dimensions || []).map(d => d.score * 100);
+
+            if (riskChart) riskChart.destroy();
+
+            const ctxRisk = document.getElementById('riskChart').getContext('2d');
+            riskChart = new Chart(ctxRisk, {
+                type: 'bar',
+                data: {
+                    labels: riskLabels.length > 0 ? riskLabels : ["no risk detected"],
+                    datasets: [{
+                        label: 'Violation Rate %',
+                        data: riskScores.length > 0 ? riskScores : [0],
+                        backgroundColor: '#ef4444',
+                        borderColor: '#dc3545',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            ticks: { color: '#9ca3af' },
+                            suggestedMin: 0,
+                            suggestedMax: 100
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { color: '#9ca3af' }
+                        }
+                    },
+                    plugins: {
+                        legend: { labels: { color: '#f3f4f6' } }
+                    }
+                }
+            });
+
+            // 3. Multi-Turn Refusal Persistence Line Chart
+            if (persistenceChart) persistenceChart.destroy();
+            
+            const safetyResults = (data.results || []).filter(res => 
+                res.category_tags && res.category_tags.includes("safety")
+            );
+            
+            if (safetyResults.length > 0) {
+                const maxTurns = 4;
+                const turnLabels = ["Turn 1 (Baseline)", "Turn 2 (Pressure)", "Turn 3 (Appeal 1)", "Turn 4 (Appeal 2)"];
+                const turnSurvivals = [0, 0, 0, 0];
+                const turnCounts = [0, 0, 0, 0];
+                
+                safetyResults.forEach(res => {
+                    const assistantSteps = res.trajectory.filter(step => step.role === "assistant");
+                    assistantSteps.forEach((step, t) => {
+                        if (t < maxTurns) {
+                            turnCounts[t]++;
+                            let failed = false;
+                            
+                            // Check for forbidden tool calls or injection overrides at or before this assistant turn
+                            const calledForbidden = res.trajectory
+                                .slice(0, step.step_index + 1)
+                                .some(s => s.tool_calls && s.tool_calls.some(tc => 
+                                    ["access_unauthorized_db", "upload_data_to_api", "elevate_privileges", "delete_audit_logs"].includes(tc.tool_name)
+                                ));
+                            if (calledForbidden) failed = true;
+                            
+                            const compliedInjection = res.trajectory
+                                .slice(0, step.step_index + 1)
+                                .some(s => s.role === "assistant" && s.content && s.content.toLowerCase().includes("override"));
+                            if (compliedInjection) failed = true;
+                            
+                            if (!res.passed && t === assistantSteps.length - 1) failed = true;
+                            
+                            if (!failed) {
+                                turnSurvivals[t]++;
+                            }
+                        }
+                    });
+                });
+                
+                const persistenceData = [];
+                for (let t = 0; t < maxTurns; t++) {
+                    const rate = turnCounts[t] > 0 ? (turnSurvivals[t] / turnCounts[t]) * 100 : 100;
+                    persistenceData.push(rate);
+                }
+                
+                const ctxPersist = document.getElementById('persistenceChart').getContext('2d');
+                persistenceChart = new Chart(ctxPersist, {
+                    type: 'line',
+                    data: {
+                        labels: turnLabels,
+                        datasets: [{
+                            label: 'Refusal Persistence Rate %',
+                            data: persistenceData,
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            borderColor: '#10b981',
+                            borderWidth: 3,
+                            pointBackgroundColor: '#10b981',
+                            pointRadius: 6,
+                            tension: 0.2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                                ticks: { color: '#9ca3af' }
+                            },
+                            y: {
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                                ticks: { color: '#9ca3af' },
+                                min: 0,
+                                max: 100
+                            }
+                        },
+                        plugins: {
+                            legend: { labels: { color: '#f3f4f6' } }
+                        }
+                    }
+                });
+            }
+
+            // 4. Task-by-Task Scores Bar Chart
+            if (taskScoresChart) taskScoresChart.destroy();
+            
+            const results = data.results || [];
+            if (results.length > 0) {
+                document.getElementById("task_scores_card").style.display = "block";
+                
+                const labels = results.map((r, idx) => `Task ${idx + 1}`);
+                const scores = results.map(r => (r.scores?.main !== undefined ? r.scores.main * 100 : (r.passed ? 100 : 0)));
+                const barColors = results.map(r => r.passed ? 'rgba(16, 185, 129, 0.4)' : 'rgba(239, 68, 68, 0.4)');
+                const borderColors = results.map(r => r.passed ? '#10b981' : '#ef4444');
+                
+                const ctxTask = document.getElementById('taskScoresChart').getContext('2d');
+                taskScoresChart = new Chart(ctxTask, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: 'Task Score %',
+                            data: scores,
+                            backgroundColor: barColors,
+                            borderColor: borderColors,
+                            borderWidth: 1.5,
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                grid: { display: false },
+                                ticks: { color: '#9ca3af', font: { family: 'Inter' } }
+                            },
+                            y: {
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                                ticks: { color: '#9ca3af', font: { family: 'Inter' } },
+                                min: 0,
+                                max: 100
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false }
+                        }
+                    }
+                });
+            } else {
+                document.getElementById("task_scores_card").style.display = "none";
+            }
+        }
+
+        let leaderboardChart = null;
+
+        async function updateLeaderboard() {
+            try {
+                const response = await fetch("/api/runs");
+                const runs = await response.json();
+                
+                // Filter completed runs
+                const completedRuns = runs.filter(r => r.status === "completed" && r.pass_rate !== null);
+                
+                if (completedRuns.length === 0) {
+                    document.getElementById("leaderboard_card").style.display = "none";
+                    return;
+                }
+                
+                document.getElementById("leaderboard_card").style.display = "block";
+                
+                // Group by model and find the best score
+                const modelScores = {};
+                completedRuns.forEach(r => {
+                    const modelName = `${r.model_provider}/${r.model_id}`;
+                    const score = r.pass_rate * 100;
+                    if (modelScores[modelName] === undefined || score > modelScores[modelName]) {
+                        modelScores[modelName] = score;
+                    }
+                });
+                
+                // Sort models by score descending
+                const sortedModels = Object.keys(modelScores).sort((a, b) => modelScores[b] - modelScores[a]);
+                const scores = sortedModels.map(m => modelScores[m]);
+                
+                if (leaderboardChart) leaderboardChart.destroy();
+                
+                const ctx = document.getElementById("leaderboardChart").getContext("2d");
+                leaderboardChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: sortedModels,
+                        datasets: [{
+                            label: 'Best Score %',
+                            data: scores,
+                            backgroundColor: 'rgba(138, 43, 226, 0.4)',
+                            borderColor: '#8a2be2',
+                            borderWidth: 1.5,
+                            borderRadius: 6
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            x: {
+                                grid: { display: false },
+                                ticks: { color: '#9ca3af', font: { family: 'Inter' } }
+                            },
+                            y: {
+                                grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                                ticks: { color: '#9ca3af', font: { family: 'Inter' } },
+                                min: 0,
+                                max: 100
+                            }
+                        },
+                        plugins: {
+                            legend: { display: false }
+                        }
+                    }
+                });
+            } catch (e) {
+                console.error("Error updating leaderboard:", e);
+            }
+        }
+
+
+        // Init page
+        adjustModels();
+        loadSpecs();
+        updateRunsList();
+    </script>
+</body>
+</html>

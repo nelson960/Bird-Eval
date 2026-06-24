@@ -1,0 +1,35 @@
+# Bird Adaptive Evaluation System — Configuration
+
+storage:
+  backend: sqlite
+  database_path: ~/.bird/bird.db
+  logs_path: ~/.bird/logs
+
+models:
+  default_provider: openai
+  # API keys loaded from environment variables:
+  # OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_API_KEY
+
+sandbox:
+  backend: docker
+  default_image: python:3.12-slim
+  timeout_seconds: 300
+  memory_limit: 512m
+
+controller:
+  default_strategy: bayesian
+  min_samples: 10
+  max_samples: 200
+  confidence_threshold: 0.95
+  convergence_window: 5
+
+scoring:
+  llm_judge_model: openai/gpt-4o
+  llm_judge_calibration_threshold: 0.8
+  deterministic_first: true
+
+reporting:
+  output_format: markdown
+  include_trajectories: true
+  max_representative_trajectories: 10
+  confidence_level: 0.95
